@@ -118,7 +118,7 @@
 		}
 
 		// paged results contain values; abort upon reaching the first empty results page (no more pages exist)
-		if (count($arrayPagedResults) == 0) {
+		if (!is_array($arrayPagedResults) || count($arrayPagedResults) == 0) { // PHP 8: count() on false/null throws
 			$boolValidResult = FALSE;
 		}
 	}

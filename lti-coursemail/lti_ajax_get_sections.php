@@ -12,15 +12,18 @@
 	# Set API variables
 	#------------------------------------------------#
 	$apiPathPrefix   = "/api/v1/courses/";
-	$apiPathEndpoint = "/sections";
+	$apiPathEndpoint = "/sections?per_page=100";
 
 	#------------------------------------------------#
 	# Validation
 	#------------------------------------------------#
-	if ($apiPathPrefix == "" || $courseID <= 0 || $apiPathEndpoint == "") {
+	if ($apiPathPrefix == "" || !ctype_digit((string)$courseID) || $courseID <= 0 || $apiPathEndpoint == "") {
 		echo "Invalid values for API call received by: 'ajax get sections file'. Exiting.";
 		exit;
 	}
+
+	# Security: only answer for the course this user launched from Canvas (403 otherwise)
+	lti_requireLaunchedCourse($courseID);
 
 	#------------------------------------------------#
 	# get Course Sections (a single curl call to the Canvas API should return all course sections)
@@ -47,9 +50,9 @@
 
 		// include extra headers in POST or GET request; this is similar to the CURL -H command line switch
 		curl_setopt($ch, CURLOPT_HTTPHEADER, array(LTI_TOOL_CONSUMER_AUTH_TOKEN));
+                curl_setopt($ch, CURLOPT_USERAGENT, 'wms_coursemail/1.0 (WilliamsCollege; ats@williams.edu)'); // User-Agent string (dwk2, 7/24/2026)
 
-		// Set initial page and boolean condition
-		$page     = 1;
+		// Set initial condition
 		$finished = FALSE; // we're not finished yet (we just started)
 		$data_all = array();
 
@@ -71,7 +74,7 @@
 		$tmp_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		// push new array items onto array container
 		foreach ($tmp_output AS $obj) {

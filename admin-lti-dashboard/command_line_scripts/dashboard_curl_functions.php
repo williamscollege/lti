@@ -32,6 +32,9 @@
 		// set url
 		curl_setopt($ch, CURLOPT_URL, TOOL_CONSUMER_URL . $apiPathPrefix . $apiPathEndpoint . $userID);
 
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
+
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 
@@ -42,7 +45,7 @@
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		return $array_output;
 	}
@@ -89,6 +92,9 @@
 		// array containing multiple elements of form data
 		curl_setopt($ch, CURLOPT_POSTFIELDS, $formValues);
 
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
+
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 
@@ -99,7 +105,7 @@
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		return $array_output;
 	}
@@ -125,6 +131,9 @@
 		// set url
 		curl_setopt($ch, CURLOPT_URL, $apiFullPath);
 
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
+
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 
@@ -135,7 +144,7 @@
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		return $array_output;
 	}
@@ -179,6 +188,9 @@
 		// PUT requests are very simple, just make sure to specify a content-length header and set post fields as a string
 		curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
 
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
+
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 
@@ -189,7 +201,7 @@
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		return $array_output;
 	}

@@ -21,7 +21,13 @@
 	#------------------------------------------------#
 	# Create a custom launch specific class that extends the base class
 	#------------------------------------------------#
-	class Launch_LTI_Tool_Provider extends LTI_Tool_Provider {
+
+/**
+     * @property string baseURL
+     */
+class Launch_LTI_Tool_Provider extends LTI_Tool_Provider {
+
+	public $baseURL = NULL; // PHP 8.2+: declared to avoid dynamic-property deprecation
 
 		function __construct($data_connector = '', $callbackHandler = NULL) {
 
@@ -30,7 +36,7 @@
 		}
 
 		function onLaunch() {
-			global $db;
+			// global $db;
 
 			// Check the user has an appropriate role
 			if ($this->user->isLearner() || $this->user->isStaff()) {

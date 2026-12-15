@@ -40,9 +40,11 @@
 			exit;
 		}
 
-		if ($log > 0) {
+        /** @noinspection PhpStatementHasEmptyBodyInspection */
+        if ($log > 0) {
 			# TODO: Add database log capability
 		}
+
 
 		header('Location: ' . APP_FOLDER . '/index.php?' . $status . '=' . urlencode($msg_key_or_text));
 		exit;
@@ -57,6 +59,7 @@
 			exit;
 		}
 
+        /** @noinspection PhpStatementHasEmptyBodyInspection */
 		if ($log > 0) {
 			# TODO: Add database log capability
 		}
@@ -127,10 +130,10 @@
 		// TODO: figure out how to handle this for command line scripts (possibly build this directly into the command line header, but still need to resolve test vs live)
 		if (array_key_exists('SERVER_NAME', $_SERVER)) {
 			if ($_SERVER['SERVER_NAME'] == 'localhost') {
-				return new PDO("mysql:host=" . TESTING_DB_SERVER . ";dbname=" . TESTING_DB_NAME . ";port=3306", TESTING_DB_USER, TESTING_DB_PASS);
+				return new PDO("mysql:host=" . TESTING_DB_SERVER . ";dbname=" . TESTING_DB_NAME . ";port=3306", TESTING_DB_USER, TESTING_DB_PASS, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT)); // PHP 8: keep PHP 7 silent PDO error mode (PHP 8 defaults to exceptions)
 			}
 		}
-		return new PDO("mysql:host=" . DB_SERVER . ";dbname=" . DB_NAME . ";port=3306", DB_USER, DB_PASS);
+		return new PDO("mysql:host=" . DB_SERVER . ";dbname=" . DB_NAME . ";port=3306", DB_USER, DB_PASS, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT)); // PHP 8: keep PHP 7 silent PDO error mode (PHP 8 defaults to exceptions)
 	}
 
 
@@ -138,10 +141,7 @@
 	function util_quoteSmart($value) {
 		// stripslashes — Un-quotes a quoted string
 		// trim — Strip whitespace (or other characters) from the beginning and end of a string
-		if (get_magic_quotes_gpc()) {
-			$value = stripslashes($value);
-			$value = trim($value);
-		}
+		// PHP 8: get_magic_quotes_gpc() was removed; it always returned false since PHP 5.4, so the old branch never ran.
 		return $value;
 	}
 
@@ -175,40 +175,42 @@
 		return date('Y-m-d H:i:s');
 	}
 
-	function util_dateTimeObject_asMySQL($dt) {
+	function util_dateTimeObject_asMySQL(DateTime $dt) {
 		return $dt->format('Y-m-d H:i:s');
 	}
 
 
 	/**
-	 * @param $ts a time string of the form YYYY-MM-DD HH:MI:SS (i.e. as it comes from MySQL)
-	 * @return that datetime formatted per the application's standard style
+	 * @param $ts string - a time string of the form YYYY-MM-DD HH:MI:SS (i.e. as it comes from MySQL)
+	 * @return string that datetime formatted per the application's standard style
 	 */
 	function util_datetimeFormatted($ts) {
 		$ts_info = util_processTimeString($ts);
 		// return $ts_info['MM'] . '/' . $ts_info['DD'] . '/' . $ts_info['YYYY'] . ' ' . $ts_info['hh'] . ':' . $ts_info['mi'];
-		return $ts_info['MM'] . '/' . $ts_info['DD'] . '/' . $ts_info['YYYY'] . ' ' . $ts_info['hhap'] . ':' . $ts_info['mi'] . " " . $ts_info['ap'];
+		return $ts_info['MM'] . '/' . $ts_info['DD'] . '/' . $ts_info['YYYY'] . ' ' . $ts_info['hhap'] . ':' . $ts_info['mi'] . $ts_info['ap'];
 	}
 
-	/**
-	 * takes: a time string of the form YYYY-MM-DD HH:MI:SS (i.e. as it comes from MySQL)
-	 * returns: a hash with the following keys-
-	 * YYYY - the year
-	 * Y - the year
-	 * MM - the month with 2 characters (leading 0)
-	 * M - the month with 1 character if < 10
-	 * DD - the day with 2 characters
-	 * D - the day with 1 character if < 10
-	 * hh - the 24-clock hour with 2 characters
-	 * h - the 24-clock hour with 1 character if < 10
-	 * hhap - the 12-clock with 2 characters
-	 * hap - the 12-clock with 1 character if < 10
-	 * ap - AM or PM
-	 * mi - the minutes with 2 characters
-	 * m - the minutes with 1 character if < 10
-	 * ss - the seconds with 2 characters
-	 * s - the seconds with 1 character if < 10
-	 */
+/**
+ * takes: a time string of the form YYYY-MM-DD HH:MI:SS (i.e. as it comes from MySQL)
+ * returns: a hash with the following keys-
+ * YYYY - the year
+ * Y - the year
+ * MM - the month with 2 characters (leading 0)
+ * M - the month with 1 character if < 10
+ * DD - the day with 2 characters
+ * D - the day with 1 character if < 10
+ * hh - the 24-clock hour with 2 characters
+ * h - the 24-clock hour with 1 character if < 10
+ * hhap - the 12-clock with 2 characters
+ * hap - the 12-clock with 1 character if < 10
+ * ap - AM or PM
+ * mi - the minutes with 2 characters
+ * m - the minutes with 1 character if < 10
+ * ss - the seconds with 2 characters
+ * s - the seconds with 1 character if < 10
+ * @param $ts string - a time string of the form YYYY-MM-DD HH:MI:SS (i.e. as it comes from MySQL)
+ * @return array
+ */
 	function util_processTimeString($ts) {
 		$parts = preg_split('/[-: ]/', $ts);
 
@@ -267,6 +269,10 @@
 			$res['s'] = '0';
 		}
 
+		// convert meridian capitalization to lowercase (AM,PM --> am,pm)
+		$res['ap'] = strtolower($res['ap']);
+		// util_prePrintR($res['ap']);
+
 		$res['date'] = $res['Y'] . '/' . $res['M'] . '/' . $res['D'];
 
 		return $res;
@@ -281,7 +287,6 @@
 		}
 
 		$first_part  = $tstart['date'] . ' ' . $tstart['hap'] . ':' . $tstart['mi'];
-		$second_part = '';
 
 		if ($tstart['date'] != $tstop['date']) {
 			$first_part .= ' ' . $tstart['ap'];
@@ -448,7 +453,8 @@
 	}
 
 	// create event log. [requires: user_id(int), flag_success(bool), event_action(varchar), event_action_id(int), event_action_target_type(varchar), event_note(varchar), event_dataset(varchar)]
-	function util_createEventLog($user_id = 0, $flag_success = FALSE, $event_action = "", $event_action_id = 0, $event_action_target_type = "", $event_note = "", $event_dataset = "", $DB) {
+	function util_createEventLog(// PHP 8: defaults removed; they were unusable because $DB (last) is required
+        $user_id, $flag_success, $event_action, $event_action_id, $event_action_target_type, $event_note, $event_dataset, $DB) {
 		$eventlog = SUS_EventLog::createNewEventLog($user_id, $flag_success, $event_action, $event_action_id, $event_action_target_type, $event_note, $event_dataset, $DB);
 		$eventlog->updateDb();
 		if (!$eventlog->matchesDb) {

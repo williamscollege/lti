@@ -33,10 +33,7 @@
 	function util_quoteSmart($value) {
 		// stripslashes — Un-quotes a quoted string
 		// trim — Strip whitespace (or other characters) from the beginning and end of a string
-		if (get_magic_quotes_gpc()) {
-			$value = stripslashes($value);
-			$value = trim($value);
-		}
+		// PHP 8: get_magic_quotes_gpc() was removed; it always returned false since PHP 5.4, so the old branch never ran.
 		return $value;
 	}
 
@@ -58,17 +55,22 @@
 		return date('Y-m-d H:i:s');
 	}
 
-	function util_dateTimeObject_asMySQL($dt) {
+	function util_dateTimeObject_asMySQL(DateTime $dt) {
 		return $dt->format('Y-m-d H:i:s');
 	}
 
 	function util_convert_UTC_string_to_date_object($utc) {
 		// echo "utc=" . $utc;
+        $dt = '';
 
 		// create DateTime object and explicitly set timezone as UTC to match expected UTC string value
-		$dt = new DateTime($utc, new DateTimeZone('UTC'));
+        try {
+            $dt = new DateTime($utc, new DateTimeZone('UTC'));
+        } catch (Exception $e) {
+            echo "Date time creation failed with UTC timezone";
+        }
 
-		// convert DateTimeZone to convert UTC value to local time value
+        // convert DateTimeZone to convert UTC value to local time value
 		$dt->setTimeZone(new DateTimeZone("America/New_York"));
 
 		//util_prePrintR($dt); exit;
