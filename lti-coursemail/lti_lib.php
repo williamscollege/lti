@@ -60,7 +60,7 @@
 		}
 		else {
 			// Open database connection
-			$db = open_db(!$checkSession);
+			$db = open_db();
 			$ok = $db !== FALSE;
 			if (!$ok) {
 				if (!is_null($checkSession) && $checkSession) {

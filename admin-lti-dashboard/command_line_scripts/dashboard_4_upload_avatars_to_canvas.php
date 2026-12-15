@@ -151,7 +151,7 @@
 		$boolValidResult = TRUE;
 
 		if ($debug) {
-			if ($intCountCurlAPIRequests == 4) {
+			if ($intCountCurlAPIRequests == 40) {
 				// for testing, set a tiny max limiter for quick tests (total users = approx 6600)
 				echo "<br />DEBUGGING NOTE: Script forced to stop after curl request # " . $intCountCurlAPIRequests . " completed.";
 				break;

@@ -2,19 +2,24 @@
 	/***********************************************
 	 ** Project:    Dashboard for Automating Canvas Maintenance
 	 ** Author:     Williams College, OIT, David Keiser-Clark
+     ** Refactor:   Williams College, OIT, Cheryl Handsaker
 	 ** Purpose:
 	 ** - Manage LTI tool consumers
 	 ** - Regularly Sync Canvas Users (Amazon AWS) to Dashboard
 	 ** - Push Avatar Uploads
-	 ** - Set Notification Preferences
+     ** - Monitor Blueprint Associations (repository: https://github.com/williamscollege/glow_assoc_blueprint)
+     ** - Set Notification Preferences
 	 ** - SIS Imports (error report)
-	 ** - Course: Auto-Enroll Faculty
+	 ** - Course: Auto-Enroll Faculty in a number of courses
 	 ** -
 	 ** Current features:
-	 **  - something
+	 **  - Displays the status of thes various cron jobs associated with Canvas.
+     **  - Links to historical and current LMS analytics
+     **
 	 ** Dependencies:
 	 **  - Install: Apache, PHP 5.2 (or higher)
 	 **  - Enable PHP modules: PDO, mysqli, curl, mbyte, dom
+     **
 	 ***********************************************/
 
 	require_once(dirname(__FILE__) . '/institution.cfg.php');
@@ -23,6 +28,21 @@
 
 	// initialize variables
 	$circleGraphic_js_builder = "";
+    $cnt_logs_verify_sis_imports = -1;
+    $cnt_dashboard_users = -1;
+    $cnt_logs_sync_canvas_users = -1;
+    $cnt_logs_notif_pref = -1;
+    $cnt_lti_consumer_enabled = -1;
+    $cnt_logs_auto_enroll_fft = -1;
+    $cnt_logs_auto_enroll_adl = -1;
+    $cnt_logs_auto_enroll_riff = -1;
+    $cnt_logs_avatars = -1;
+    $cnt_logs_blueprints = -1;
+    $cnt_notif_pref_exist = -1;
+    $cnt_dashboard_users_with_avatars = -1;
+    $cnt_dashboard_users_course_adl = -1;
+    $cnt_dashboard_users_course_fft = -1;
+    $cnt_dashboard_users_course_riff = -1;
 
 	#------------------------------------------------#
 	# SQL Purpose: fetch a variety of column counts
@@ -33,6 +53,7 @@
 			(SELECT COUNT(*) FROM `dashboard_users` WHERE `flag_delete` = 0) AS cnt_dashboard_users
 			, (SELECT COUNT(*) FROM `dashboard_users` WHERE `flag_delete` = 0 AND `flag_is_enrolled_course_adl` = 1) AS cnt_dashboard_users_course_adl
 			, (SELECT COUNT(*) FROM `dashboard_users` WHERE `flag_delete` = 0 AND `flag_is_enrolled_course_fft` = 1) AS cnt_dashboard_users_course_fft
+			, (SELECT COUNT(*) FROM `dashboard_users` WHERE `flag_delete` = 0 AND `flag_is_enrolled_course_riff` = 1) AS cnt_dashboard_users_course_riff
 			, (SELECT COUNT(*) FROM `dashboard_users` WHERE `flag_delete` = 0 AND `flag_is_enrolled_course_oc` = 1) AS cnt_dashboard_users_course_oc
 			, (SELECT COUNT(*) FROM `dashboard_users` WHERE `flag_delete` = 0 AND `flag_is_set_avatar_image` = 1) AS cnt_dashboard_users_with_avatars
 			, (SELECT COUNT(*) FROM `dashboard_users` WHERE `flag_delete` = 0 AND `flag_is_set_notification_preference` = 1) AS cnt_notif_pref_exist
@@ -52,10 +73,20 @@
 			, (SELECT `num_items` FROM `dashboard_eventlogs` WHERE `event_action` = 'upload_avatars_to_canvas_aws_cloud' ORDER BY `event_datetime` DESC LIMIT 1) AS log_avatars_num_items
 			, (SELECT `event_dataset_brief` FROM `dashboard_eventlogs` WHERE `event_action` = 'upload_avatars_to_canvas_aws_cloud' ORDER BY `event_datetime` DESC LIMIT 1) AS log_avatars_dataset_brief
 
+		    , (SELECT COUNT(*) FROM `dashboard_eventlogs` WHERE `event_action` = 'associate_blueprints') AS cnt_logs_blueprints
+		    , (SELECT `num_errors` FROM `dashboard_eventlogs` WHERE `event_action` = 'associate_blueprints' ORDER BY `event_datetime` DESC LIMIT 1) AS log_associate_blueprints_num_errors
+			, (SELECT `event_datetime` FROM `dashboard_eventlogs` WHERE `event_action` = 'associate_blueprints' ORDER BY `event_datetime` DESC LIMIT 1) AS log_blueprints_datetime
+			, (SELECT `num_items` FROM `dashboard_eventlogs` WHERE `event_action` = 'associate_blueprints' ORDER BY `event_datetime` DESC LIMIT 1) AS log_blueprints_num_items
+			, (SELECT `event_dataset_brief` FROM `dashboard_eventlogs` WHERE `event_action` = 'associate_blueprints' ORDER BY `event_datetime` DESC LIMIT 1) AS log_blueprints_dataset_brief
+
 			, (SELECT COUNT(*) FROM `dashboard_eventlogs` WHERE `event_action` = 'sync_canvas_users_to_dashboard') AS cnt_logs_sync_canvas_users
 			, (SELECT `event_datetime` FROM `dashboard_eventlogs` WHERE `event_action` = 'sync_canvas_users_to_dashboard' ORDER BY `event_datetime` DESC LIMIT 1) AS log_sync_canvas_datetime
 			, (SELECT `num_items` FROM `dashboard_eventlogs` WHERE `event_action` = 'sync_canvas_users_to_dashboard' ORDER BY `event_datetime` DESC LIMIT 1) AS log_sync_canvas_num_items
 			, (SELECT `event_dataset_brief` FROM `dashboard_eventlogs` WHERE `event_action` = 'sync_canvas_users_to_dashboard' ORDER BY `event_datetime` DESC LIMIT 1) AS log_sync_canvas_dataset_brief
+
+			, (SELECT COUNT(*) FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_riff') AS cnt_logs_auto_enroll_riff
+			, (SELECT `event_datetime` FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_riff' ORDER BY `event_datetime` DESC LIMIT 1) AS log_auto_enroll_riff_datetime
+			, (SELECT `event_dataset_brief` FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_riff' ORDER BY `event_datetime` DESC LIMIT 1) AS log_auto_enroll_riff_dataset_brief
 
 			, (SELECT COUNT(*) FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_adl') AS cnt_logs_auto_enroll_adl
 			, (SELECT `event_datetime` FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_adl' ORDER BY `event_datetime` DESC LIMIT 1) AS log_auto_enroll_adl_datetime
@@ -64,10 +95,6 @@
 			, (SELECT COUNT(*) FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_fft') AS cnt_logs_auto_enroll_fft
 			, (SELECT `event_datetime` FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_fft' ORDER BY `event_datetime` DESC LIMIT 1) AS log_auto_enroll_fft_datetime
 			, (SELECT `event_dataset_brief` FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_fft' ORDER BY `event_datetime` DESC LIMIT 1) AS log_auto_enroll_fft_dataset_brief
-
-			, (SELECT COUNT(*) FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_oc') AS cnt_logs_auto_enroll_oc
-			, (SELECT `event_datetime` FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_oc' ORDER BY `event_datetime` DESC LIMIT 1) AS log_auto_enroll_oc_datetime
-			, (SELECT `event_dataset_brief` FROM `dashboard_eventlogs` WHERE `event_action` = 'auto_enroll_canvas_course_oc' ORDER BY `event_datetime` DESC LIMIT 1) AS log_auto_enroll_oc_dataset_brief
 
 			, (SELECT COUNT(*) FROM `dashboard_eventlogs` WHERE `event_action` = 'set_canvas_notification_preferences') AS cnt_logs_notif_pref
 			, (SELECT `event_datetime` FROM `dashboard_eventlogs` WHERE `event_action` = 'set_canvas_notification_preferences' ORDER BY `event_datetime` DESC LIMIT 1) AS log_notif_pref_datetime
@@ -96,9 +123,9 @@
 	$rows = mysqli_fetch_array($resultsUserFieldCounts);
 	if ($rows) {
 		$cnt_dashboard_users              = $rows["cnt_dashboard_users"];
-		$cnt_dashboard_users_course_adl   = $rows["cnt_dashboard_users_course_adl"];
+        $cnt_dashboard_users_course_adl   = $rows["cnt_dashboard_users_course_adl"];
+		$cnt_dashboard_users_course_riff   = $rows["cnt_dashboard_users_course_riff"];
 		$cnt_dashboard_users_course_fft   = $rows["cnt_dashboard_users_course_fft"];
-		$cnt_dashboard_users_course_oc   = $rows["cnt_dashboard_users_course_oc"];
 		$cnt_dashboard_faculty_current    = $rows["cnt_dashboard_faculty_current"];
 		$cnt_dashboard_users_with_avatars = $rows["cnt_dashboard_users_with_avatars"];
 		$cnt_notif_pref_exist             = $rows["cnt_notif_pref_exist"];
@@ -106,42 +133,92 @@
 		$cnt_lti_consumer_disabled        = $rows["cnt_lti_consumer_disabled"];
 		$cnt_logs_verify_sis_imports      = $rows["cnt_logs_verify_sis_imports"];
 		$cnt_logs_avatars                 = $rows["cnt_logs_avatars"];
-		$cnt_logs_sync_canvas_users       = $rows["cnt_logs_sync_canvas_users"];
+        $cnt_logs_blueprints              = $rows["cnt_logs_blueprints"];
+        $cnt_logs_sync_canvas_users       = $rows["cnt_logs_sync_canvas_users"];
 		$cnt_logs_auto_enroll_adl         = $rows["cnt_logs_auto_enroll_adl"];
-		$cnt_logs_auto_enroll_fft         = $rows["cnt_logs_auto_enroll_fft"];
-		$cnt_logs_auto_enroll_oc         = $rows["cnt_logs_auto_enroll_oc"];
+        $cnt_logs_auto_enroll_riff         = $rows["cnt_logs_auto_enroll_riff"];
+        $cnt_logs_auto_enroll_fft         = $rows["cnt_logs_auto_enroll_fft"];
 		$cnt_logs_notif_pref              = $rows["cnt_logs_notif_pref"];
 
 		// avoid null values
-		$log_verify_sis_imports_datetime      = empty($rows["log_verify_sis_imports_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_verify_sis_imports_datetime"]), "M d, Y h:i:s a");
-		$log_verify_sis_imports_num_items     = empty($rows["log_verify_sis_imports_num_items"]) ? 0 : $rows["log_verify_sis_imports_num_items"];
+        try {
+            $log_verify_sis_imports_datetime = empty($rows["log_verify_sis_imports_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_verify_sis_imports_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_verify_sis_imports_datetime";
+        }
+        $log_verify_sis_imports_num_items     = empty($rows["log_verify_sis_imports_num_items"]) ? 0 : $rows["log_verify_sis_imports_num_items"];
 		$log_verify_sis_imports_num_edits     = empty($rows["log_verify_sis_imports_num_edits"]) ? 0 : $rows["log_verify_sis_imports_num_edits"];
 		$log_verify_sis_imports_num_errors    = empty($rows["log_verify_sis_imports_num_errors"]) ? 0 : $rows["log_verify_sis_imports_num_errors"];
 		$log_verify_sis_imports_dataset_brief = empty($rows["log_verify_sis_imports_dataset_brief"]) ? 0 : $rows["log_verify_sis_imports_dataset_brief"];
-		$log_avatars_datetime                 = empty($rows["log_avatars_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_avatars_datetime"]), "M d, Y h:i:s a");
-		$log_avatars_num_items                = empty($rows["log_avatars_num_items"]) ? 0 : $rows["log_avatars_num_items"];
-		$log_avatars_dataset_brief            = empty($rows["log_avatars_dataset_brief"]) ? 0 : $rows["log_avatars_dataset_brief"];
-		$log_sync_canvas_datetime             = empty($rows["log_sync_canvas_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_sync_canvas_datetime"]), "M d, Y h:i:s a");
-		$log_sync_canvas_num_items            = empty($rows["log_sync_canvas_num_items"]) ? 0 : $rows["log_sync_canvas_num_items"];
-		$log_sync_canvas_dataset_brief        = empty($rows["log_sync_canvas_dataset_brief"]) ? 0 : $rows["log_sync_canvas_dataset_brief"];
-		$log_auto_enroll_adl_datetime         = empty($rows["log_auto_enroll_adl_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_auto_enroll_adl_datetime"]), "M d, Y h:i:s a");
-		$log_auto_enroll_adl_dataset_brief    = empty($rows["log_auto_enroll_adl_dataset_brief"]) ? 0 : $rows["log_auto_enroll_adl_dataset_brief"];
-		$log_auto_enroll_fft_datetime         = empty($rows["log_auto_enroll_fft_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_auto_enroll_fft_datetime"]), "M d, Y h:i:s a");
-		$log_auto_enroll_fft_dataset_brief    = empty($rows["log_auto_enroll_fft_dataset_brief"]) ? 0 : $rows["log_auto_enroll_fft_dataset_brief"];
-		$log_auto_enroll_oc_datetime         = empty($rows["log_auto_enroll_oc_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_auto_enroll_oc_datetime"]), "M d, Y h:i:s a");
-		$log_auto_enroll_oc_dataset_brief    = empty($rows["log_auto_enroll_oc_dataset_brief"]) ? 0 : $rows["log_auto_enroll_oc_dataset_brief"];
-		$log_notif_pref_datetime              = empty($rows["log_notif_pref_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_notif_pref_datetime"]), "M d, Y h:i:s a");
-		$log_notif_pref_dataset_brief         = empty($rows["log_notif_pref_dataset_brief"]) ? 0 : $rows["log_notif_pref_dataset_brief"];
-		$lti_context_datetime                 = empty($rows["lti_context_datetime"]) ? 'n/a' : date_format(new DateTime($rows["lti_context_datetime"]), "M d, Y h:i:s a");
 
-		// calculations (avoid division by zero or null values)
+        try {
+            $log_avatars_datetime = empty($rows["log_avatars_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_avatars_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_avatars_datetime";
+        }
+        $log_avatars_num_items                = empty($rows["log_avatars_num_items"]) ? 0 : $rows["log_avatars_num_items"];
+		$log_avatars_dataset_brief            = empty($rows["log_avatars_dataset_brief"]) ? 0 : $rows["log_avatars_dataset_brief"];
+
+        try {
+            $log_blueprints_datetime = empty($rows["log_blueprints_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_blueprints_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_blueprints_datetime";
+        }
+        $log_associate_blueprints_num_errors    = empty($rows["log_associate_blueprints_num_errors"]) ? 0 : $rows["log_associate_Blueprints_num_errors"];
+        $log_blueprints_num_items                = empty($rows["log_blueprints_num_items"]) ? 0 : $rows["log_blueprints_num_items"];
+        $log_blueprints_dataset_brief            = empty($rows["log_blueprints_dataset_brief"]) ? 0 : $rows["log_blueprints_dataset_brief"];
+
+        try {
+            $log_sync_canvas_datetime = empty($rows["log_sync_canvas_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_sync_canvas_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_sync_canvas_datetime";
+        }
+        $log_sync_canvas_num_items            = empty($rows["log_sync_canvas_num_items"]) ? 0 : $rows["log_sync_canvas_num_items"];
+		$log_sync_canvas_dataset_brief        = empty($rows["log_sync_canvas_dataset_brief"]) ? 0 : $rows["log_sync_canvas_dataset_brief"];
+
+        try {
+            $log_auto_enroll_adl_datetime = empty($rows["log_auto_enroll_adl_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_auto_enroll_adl_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_auto_enroll_adl_datetime";
+        }
+        $log_auto_enroll_adl_dataset_brief    = empty($rows["log_auto_enroll_adl_dataset_brief"]) ? 0 : $rows["log_auto_enroll_adl_dataset_brief"];
+
+        try {
+            $log_auto_enroll_riff_datetime = empty($rows["log_auto_enroll_riff_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_auto_enroll_riff_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_auto_enroll_riff_datetime";
+        }
+        $log_auto_enroll_riff_dataset_brief    = empty($rows["log_auto_enroll_riff_dataset_brief"]) ? 0 : $rows["log_auto_enroll_riff_dataset_brief"];
+
+        try {
+            $log_auto_enroll_fft_datetime = empty($rows["log_auto_enroll_fft_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_auto_enroll_fft_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_auto_enroll_fft_datetime";
+        }
+        $log_auto_enroll_fft_dataset_brief    = empty($rows["log_auto_enroll_fft_dataset_brief"]) ? 0 : $rows["log_auto_enroll_fft_dataset_brief"];
+
+        try {
+            $log_notif_pref_datetime = empty($rows["log_notif_pref_datetime"]) ? 'n/a' : date_format(new DateTime($rows["log_notif_pref_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating log_notif_pref_datetime";
+        }
+        $log_notif_pref_dataset_brief         = empty($rows["log_notif_pref_dataset_brief"]) ? 0 : $rows["log_notif_pref_dataset_brief"];
+
+        try {
+            $lti_context_datetime = empty($rows["lti_context_datetime"]) ? 'n/a' : date_format(new DateTime($rows["lti_context_datetime"]), "M d, Y h:i:s a");
+        } catch (Exception $e) {
+            echo "Error creating lti_context_datetime";
+        }
+
+        // calculations (avoid division by zero or null values)
 		// note for percentVerifySISImports: it is impossible to obtain a true percent for the complex action of SIS imports; instead create a convincing yet artificial percent
 		$progressVerifySISImports  = ($log_verify_sis_imports_num_errors == 0) ? 100 : round(90 / $log_verify_sis_imports_num_errors, PHP_ROUND_HALF_UP); // why 90? because 100% / 1 error = 100% :)
 		$progressSyncCanvasUsers   = ($cnt_dashboard_users == 0) ? 0 : round($cnt_dashboard_users / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);
-		$progressAutoEnrollADL     = ($cnt_dashboard_users_course_adl == 0) ? 0 : round($cnt_dashboard_users_course_adl / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
+        $progressAutoEnrollADL     = ($cnt_dashboard_users_course_adl == 0) ? 0 : round($cnt_dashboard_users_course_adl / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
+		$progressAutoEnrollRIFF     = ($cnt_dashboard_users_course_riff == 0) ? 0 : round($cnt_dashboard_users_course_riff / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
 		$progressAutoEnrollFFT     = ($cnt_dashboard_users_course_fft == 0) ? 0 : round($cnt_dashboard_users_course_fft / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
-		$progressAutoEnrollOC     = ($cnt_dashboard_users_course_oc == 0) ? 0 : round($cnt_dashboard_users_course_oc / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
 		$progressPushAvatarUploads = ($cnt_dashboard_users == 0) ? 0 : round($cnt_dashboard_users_with_avatars / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);
+        $progressAssociateBlueprints = ($cnt_dashboard_users == 0) ? 0 : round($cnt_dashboard_users_with_avatars / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);
 		$progressSetNotifPrefs     = ($cnt_dashboard_users == 0) ? 0 : round($cnt_notif_pref_exist / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);
 		$progressLTIConsumers      = ($cnt_lti_consumer_enabled == 0) ? 0 : round($cnt_lti_consumer_enabled / ($cnt_lti_consumer_enabled) * 100, PHP_ROUND_HALF_UP);
 	}
@@ -165,8 +242,6 @@
 	<!-- jQuery: Plugins -->
 	<script src="<?php echo PATH_BOOTSTRAP_JS; ?>"></script>
 	<script src="<?php echo PATH_JQUERY_CIRCLEGRAPHIC_JS; ?>"></script>
-	<!-- local JS -->
-	<script src="<?php echo APP_ROOT_PATH; ?>/js/util.js"></script>
 	<!-- Favicons -->
 	<link rel="shortcut icon" href="<?php echo APP_ROOT_PATH; ?>/img/institution-favicon.ico" />
 </head>
@@ -176,7 +251,7 @@
 		<div class="page-header">
 			<h1><?php echo LTI_APP_NAME; ?></h1>
 			<h5><span class="glyphicon glyphicon-asterisk" aria-hidden="true"></span>&nbsp;<?php echo LANG_INSTITUTION_NAME; ?>: Providing 24/7/365 monitoring
-				of Glow critical systems</h5>
+				of Canvas critical systems</h5>
 
 			<!--<div id="breadCrumbs" class="small"><?php /*require_once(dirname(__FILE__) . '/include/breadcrumbs.php'); */ ?></div>-->
 		</div>
@@ -184,16 +259,13 @@
 	<div class="well well-sm">
 		<ol class="small">
 			<li>
-				<strong>Purpose:</strong> Provide 24/7/365 monitoring of critical systems that support data exchange
-				between <?php echo LANG_INSTITUTION_NAME; ?> and Instructure Canvas
+				<strong>Purpose:</strong> Provides 24/7/365 monitoring with dashboard visualizations of critical systems that support data exchange between <?php echo LANG_INSTITUTION_NAME; ?> and Instructure Canvas
 			</li>
 			<li>
-				<strong>Actions:</strong> Verify completion of SIS data imports, update user accounts, auto-enroll custom courses, provide usage statistics,
-				administer "LTI Management Console" for custom apps
+				<strong>Actions:</strong> Verify SIS imports to Canvas; sync Canvas to Dashboard Controls db; set Canvas user notification preferences; upload avatars to AWS Cloud; associate Blueprint course templates; auto-enroll specific courses; provide usage statistics; and administer "LTI Management Console" for custom Canvas apps
 			</li>
 			<li>
-				<strong>Notifications:</strong> Automatically send near-realtime error notifications to staff to enable the earliest opportunity for issue
-				review and correction
+				<strong>Notifications:</strong> Automatically sends near-real time error notifications to staff to enable the earliest opportunity for issue review and correction
 			</li>
 		</ol>
 	</div>
@@ -259,7 +331,7 @@
 		</div>
 		<div class="col-md-6 col-md-6">
 			<div class="wmsBoxBorder col-md-12 col-xs-12">
-				<h3>Sync Canvas to Dashboard database</h3>
+				<h3>Sync Canvas to Dashboard Controls db</h3>
 
 				<div class="circleGraphic2 col-md-3 col-xs-3">
 					<?php
@@ -312,7 +384,7 @@
 		</div>
 		<div class="col-md-6 col-md-6">
 			<div class="wmsBoxBorder col-md-12 col-xs-12">
-				<h3>Set User Notification Preferences</h3>
+				<h3>Set Canvas User Notification Preferences</h3>
 
 				<div class="circleGraphic3 col-md-3 col-xs-3">
 					<?php
@@ -365,7 +437,7 @@
 		</div>
 		<div class="col-md-6 col-md-6">
 			<div class="wmsBoxBorder col-md-12 col-xs-12">
-				<h3>Upload Avatars to AWS Cloud</h3>
+				<h3>Upload Avatars to Canvas AWS Cloud</h3>
 
 				<div class="circleGraphic4 col-md-3 col-xs-3">
 					<?php
@@ -415,6 +487,64 @@
 				</div>
 			</div>
 		</div>
+        <div class="col-md-6 col-md-6">
+            <div class="wmsBoxBorder col-md-12 col-xs-12">
+                <h3>Associate Blueprint Course Templates</h3>
+
+                <div class="circleGraphic8 col-md-3 col-xs-3">
+                    <?php
+                    // build jQuery string for later $(window).load
+                    if ($log_associate_blueprints_num_errors > 0) {
+                        $progressAssociateBlueprints = 0;
+                        $circleGraphic_js_builder .= "$('.circleGraphic8').circleGraphic({'color': '#E53238','progressvalue': " . $progressAssociateBlueprints . "});"; // red
+                    }
+                    else {
+                        $progressAssociateBlueprints = 100;
+                        $circleGraphic_js_builder .= "$('.circleGraphic8').circleGraphic({'color': '#00B233','progressvalue': " . $progressAssociateBlueprints . "});"; // green
+                    }
+                    ?>
+                </div>
+                <div class="col-md-9 col-xs-9">
+                    <table class="table-hover">
+                        <tbody>
+                        <tr>
+                            <th class="small">Association Status</th>
+                            <td>
+                                <code title="Association Status">
+                                    <?php if ($log_associate_blueprints_num_errors > 0) {
+                                    echo "Errors!: ". $log_associate_blueprints_num_errors ."errors." ;}
+                                    else {echo "Success: ". $log_blueprints_num_items . " new courses."; } ?></code>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="small">Changes</th>
+                            <td><code><?php echo $log_blueprints_dataset_brief; ?></code></td>
+                        </tr>
+
+                        <tr>
+                            <th class="small">Last run</th>
+                            <td><code><?php echo $log_blueprints_datetime; ?></code></td>
+                        </tr>
+                        <tr>
+                            <th class="small">Schedule</th>
+                            <td><code>cron: 05:00 am daily</code></td>
+                        </tr>
+                        <tr>
+                            <th class="small">Tools</th>
+                            <td>
+                                <small>
+                                    <span class="text-muted" title="Run via command line only"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span>&nbsp;Run command line</span>&nbsp;&#124;
+                                    <a href="<?php echo APP_ROOT_PATH; ?>/app_code/view_logs.php?action=associate_blueprints" title="View logs" target="_blank"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span>&nbsp;View
+                                        logs
+                                        (<?php echo $cnt_logs_blueprints; ?>)</a>
+                                </small>
+                            <td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
 		<div class="col-md-6 col-md-6">
 			<div class="wmsBoxBorder col-md-12 col-xs-12">
 				<h3>Enroll Faculty: &quot;Associate Deans' Lunch&quot;</h3>
@@ -459,7 +589,7 @@
 									<a href="<?php echo APP_ROOT_PATH; ?>/app_code/view_logs.php?action=auto_enroll_canvas_course_adl" title="View logs" target="_blank"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span>&nbsp;View
 										logs
 										(<?php echo $cnt_logs_auto_enroll_adl; ?>)</a>&nbsp;&#124;
-									<a href="https://glow.williams.edu/courses/2013617" title="Glow: Associate Deans' Lunch" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Glow
+									<a href="https://canvas.williams.edu/courses/2013617" title="Canvas: Associate Deans' Lunch" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Canvas
 										Course</a>
 								</small>
 							<td>
@@ -513,7 +643,7 @@
 									<a href="<?php echo APP_ROOT_PATH; ?>/app_code/view_logs.php?action=auto_enroll_canvas_course_fft" title="View logs" target="_blank"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span>&nbsp;View
 										logs
 										(<?php echo $cnt_logs_auto_enroll_fft; ?>)</a>&nbsp;&#124;
-									<a href="https://glow.williams.edu/courses/1549176" title="Glow: Faculty Grant Proposal Library" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Glow
+									<a href="https://canvas.williams.edu/courses/1549176" title="Canvas: Faculty Grant Proposal Library" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Canvas
 										Course</a>
 								</small>
 							<td>
@@ -523,60 +653,60 @@
 				</div>
 			</div>
 		</div>
-		<div class="col-md-6 col-md-6">
-			<div class="wmsBoxBorder col-md-12 col-xs-12">
-				<h3>Enroll Faculty: &quot;Open Classroom&quot;</h3>
+        <div class="col-md-6 col-md-6">
+            <div class="wmsBoxBorder col-md-12 col-xs-12">
+                <h3>Enroll Faculty: &quot;Remote Instruction Faculty Forum&quot;</h3>
 
-				<div class="circleGraphic7 col-md-3 col-xs-3">
-					<?php
-						// build jQuery string for later $(window).load
-						if ($progressAutoEnrollOC >= 100) {
-							$circleGraphic_js_builder .= "$('.circleGraphic7').circleGraphic({'color': '#00B233','progressvalue': " . $progressAutoEnrollOC . "});"; // green
-						}
-						else {
-							$circleGraphic_js_builder .= "$('.circleGraphic7').circleGraphic({'color': '#E53238','progressvalue': " . $progressAutoEnrollOC . "});"; // red
-						}
-					?>
-				</div>
-				<div class="col-md-9 col-xs-9">
-					<table class="table-hover">
-						<tbody>
-						<tr>
-							<th class="small">Enrolled</th>
-							<td><code><?php echo number_format($cnt_dashboard_users_course_oc); ?>: Open Classroom</code>
-							</td>
-						</tr>
-						<tr>
-							<th class="small">Changes</th>
-							<td><code><?php echo $log_auto_enroll_oc_dataset_brief; ?></code></td>
-						</tr>
-						<tr>
-							<th class="small">Last run</th>
-							<td><code><?php echo $log_auto_enroll_oc_datetime; ?></code></td>
-						</tr>
-						<tr>
-							<th class="small">Schedule</th>
-							<td><code>cron: 05:30 am daily</code></td>
-						</tr>
-						<tr>
-							<th class="small">Tools</th>
-							<td>
-								<small>
-									<a href="<?php echo APP_ROOT_PATH; ?>/app_code/auto_enroll_canvas_course_oc.php" title="Run now" target="_blank"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span>&nbsp;Run
-										now</a>&nbsp;&#124;
-									<a href="<?php echo APP_ROOT_PATH; ?>/app_code/view_logs.php?action=auto_enroll_canvas_course_oc" title="View logs" target="_blank"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span>&nbsp;View
-										logs
-										(<?php echo $cnt_logs_auto_enroll_oc; ?>)</a>&nbsp;&#124;
-									<a href="https://glow.williams.edu/courses/1434076" title="Glow: Open Classroom" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Glow
-										Course</a>
-								</small>
-							<td>
-						</tr>
-						</tbody>
-					</table>
-				</div>
-			</div>
-		</div>
+                <div class="circleGraphic7 col-md-3 col-xs-3">
+                    <?php
+                    // build jQuery string for later $(window).load
+                    if ($progressAutoEnrollRIFF >= 100) {
+                        $circleGraphic_js_builder .= "$('.circleGraphic7').circleGraphic({'color': '#00B233','progressvalue': " . $progressAutoEnrollRIFF . "});"; // green
+                    }
+                    else {
+                        $circleGraphic_js_builder .= "$('.circleGraphic7').circleGraphic({'color': '#E53238','progressvalue': " . $progressAutoEnrollRIFF . "});"; // red
+                    }
+                    ?>
+                </div>
+                <div class="col-md-9 col-xs-9">
+                    <table class="table-hover">
+                        <tbody>
+                        <tr>
+                            <th class="small">Enrolled</th>
+                            <td><code><?php echo number_format($cnt_dashboard_users_course_riff); ?>: Remote Instruction Faculty Forum</code>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="small">Changes</th>
+                            <td><code><?php echo $log_auto_enroll_riff_dataset_brief; ?></code></td>
+                        </tr>
+                        <tr>
+                            <th class="small">Last run</th>
+                            <td><code><?php echo $log_auto_enroll_riff_datetime; ?></code></td>
+                        </tr>
+                        <tr>
+                            <th class="small">Schedule</th>
+                            <td><code>cron: 05:30 am daily</code></td>
+                        </tr>
+                        <tr>
+                            <th class="small">Tools</th>
+                            <td>
+                                <small>
+                                    <a href="<?php echo APP_ROOT_PATH; ?>/app_code/auto_enroll_canvas_course_riff.php" title="Run now" target="_blank"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span>&nbsp;Run
+                                        now</a>&nbsp;&#124;
+                                    <a href="<?php echo APP_ROOT_PATH; ?>/app_code/view_logs.php?action=auto_enroll_canvas_course_riff" title="View logs" target="_blank"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span>&nbsp;View
+                                        logs
+                                        (<?php echo $cnt_logs_auto_enroll_riff; ?>)</a>&nbsp;&#124;
+                                    <a href="https://canvas.williams.edu/courses/2013617" title="Canvas: Remote Instruction Faculty Forum" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Canvas
+                                        Course</a>
+                                </small>
+                            <td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
 		<div class="col-md-6 col-md-6">
 			<div class="wmsBoxBorder col-md-12 col-xs-12">
 				<h3>Manage LTI Tool Consumers</h3>
@@ -605,7 +735,7 @@
 							<th class="small">Commits</th>
 							<td>
 								<small>
-									<a href="https://github.com/williamscollege/lti" title="github (commits)" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;github
+									<a href="https://github.com/williamscollege/admin-lti-dashboard" title="github (commits)" target="_blank"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;github
 										repository</a></small>
 							</td>
 						</tr>
@@ -635,12 +765,12 @@
 		</div>
 		<div class="col-md-6 col-md-6">
 			<div class="wmsBoxBorder col-md-12 col-xs-12">
-				<h3>Glow Statistics</h3>
+				<h3>Canvas Statistics</h3>
 
 				<!-- wmsStatistics class contains background image -->
 				<div class="col-md-3 col-xs-3">
-					<a href="<?php echo APP_ROOT_PATH; ?>/glowstats/index.php" title="Glow Statistics">
-						<img src="<?php echo APP_ROOT_PATH; ?>/img/statistics2-small.png" alt="Glow Statistics">
+					<a href="<?php echo APP_ROOT_PATH; ?>/glowstats/index.php" title="Canvas Statistics">
+						<img src="<?php echo APP_ROOT_PATH; ?>/img/statistics2-small.png" alt="Canvas Statistics">
 					</a>
 				</div>
 
@@ -669,7 +799,7 @@
 							<th class="small">Tools</th>
 							<td>
 								<small>
-									<a href="https://glow.williams.edu/accounts/98616/statistics" title="Instructure Canvas Statistics and Analytics"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Canvas</a>&nbsp;&#124;
+									<a href="https://canvas.williams.edu/accounts/98616/statistics" title="Instructure Canvas Statistics and Analytics"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span>&nbsp;Canvas</a>&nbsp;&#124;
 									<a href="<?php echo APP_ROOT_PATH; ?>/glowstats/index.php" title="Moodle Statistics" target="_blank"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span>&nbsp;Moodle</a>&nbsp;&#124;
 									<a href="<?php echo APP_ROOT_PATH; ?>/glowstats/blackboard-statistics/index.htm" title="Blackboard Statistics" target="_blank"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span>&nbsp;Blackboard</a>
 								</small>

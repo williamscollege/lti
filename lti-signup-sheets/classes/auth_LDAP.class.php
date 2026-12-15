@@ -1,7 +1,10 @@
 <?php
 	require_once(dirname(__FILE__) . '/auth_base.class.php');
 
-	class Auth_LDAP extends Auth_Base {
+/**
+ * @property array inst_groups
+     */
+class Auth_LDAP extends Auth_Base {
 
 		public $ldap_link;
 		public $user_info_attrs = [AUTH_LDAP_USERNAME_ATTR_LABEL, AUTH_LDAP_USER_DN_ATTR_LABEL, AUTH_LDAP_FIRSTNAME_ATTR_LABEL, AUTH_LDAP_MIDDLEINITIALS_ATTR_LABEL,
@@ -32,6 +35,9 @@
 			if (count($group_names) > 0) {
 				return $group_names;
 			}
+			else {
+			    return NULL;
+            }
 
 			//        echo "TODO: implement fetching of group names<br />\n";
 		}
@@ -135,13 +141,23 @@
 				return FALSE;
 			}
 
-			$res_id = 0;
+            // Non-anonymous search required
+            if (AUTH_LDAP_DENY_ANON_BIND) {
+                //Bind with an authorized user for search
+                if (ldap_bind($this->ldap_link, AUTH_LDAP_RDN_USER, AUTH_LDAP_RDN_PASS) == FALSE) {
+                    //Figure out the proper error reporting
+                    return FALSE;
+                };
+            };
+
+
 			if ($attrList) {
 				$res_id = @ldap_search($this->ldap_link, AUTH_LDAP_SEARCH_DN, $filterString, $attrList);
 			}
 			else {
 				$res_id = @ldap_search($this->ldap_link, AUTH_LDAP_SEARCH_DN, $filterString);
 			}
+
 			if (!$res_id) {
 				$this->msg = "No records found for $filterString";
 				ldap_close($this->ldap_link);
@@ -175,16 +191,26 @@
 				return FALSE;
 			}
 
+			if ($ldap_server != AUTH_SERVER) {
+			    echo $ldap_server;
+            }
+
 			// try to Sign in NOTE: this is the actual auth check!
 			$this->connectToLDAP();
-			//            echo $found_user[AUTH_LDAP_USER_DN_ATTR_LABEL];
-			$authed_ldap_link = ldap_bind($this->ldap_link, $found_user['auth_identifier'], $pass);
-			ldap_close($this->ldap_link);
-			if ($authed_ldap_link == FALSE) {
-				$this->msg = "The username and password don't match."; //: $user_dn";
-				return FALSE;
-			}
-			ldap_close($authed_ldap_link);
+            $bindRDN = $found_user['auth_identifier'];
+
+            // Authenticate with the newly found DN and user-provided password
+            // Suppressing errors from the bind as we are providing custom error messages.
+            $auth_status = @ldap_bind($this->ldap_link, $bindRDN, $pass);
+            ldap_close($this->ldap_link);
+            if ($auth_status == FALSE) {
+                $this->msg = "The username and password don't match."; //: $user_dn";
+                return FALSE;
+            }
+
+            // This is commented out since the bind does not return a link just a boolean.
+            //ldap_close($authed_ldap_link);
+
 
 
 			//            echo '<pre>';

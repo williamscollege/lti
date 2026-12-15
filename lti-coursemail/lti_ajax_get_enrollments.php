@@ -7,6 +7,9 @@
 	# Fetch AJAX values
 	#------------------------------------------------#
 	$courseID = htmlentities((isset($_REQUEST["ajaxVal_Course"])) ? util_quoteSmart($_REQUEST["ajaxVal_Course"]) : 0);
+	// echo$courseID; exit;
+	// $courseID = 123456;
+	// $courseID = 1205689;
 
 	#------------------------------------------------#
 	# Set API variables
@@ -23,7 +26,9 @@
 	}
 
 	#------------------------------------------------#
-	# get Course Enrollments (Canvas API default behavior is to return 10 user enrollments; the 'per_page' param enables a maximum of 100 users; the 'page' param enables additional page results)
+	# get Course enrollments
+	# - The 'per_page' param enables a maximum of 100 users, instead of Canvas' default API behavior that returns 10 users
+	# - The 'page' param enables additional page results but requires using the header information to fetch the LINK bookmark for subsequent pages
 	#------------------------------------------------#
 
 	# START: LOCAL TESTING
@@ -43,53 +48,87 @@
 		# LIVE: Make API calls to Instructure Canvas using Curl commands
 		//##################################################
 
+		// Set initial page and boolean condition
+		$nextpage = "1"; // initial page is "1", subsequent pages will contain HEADER "LINK" bookmark value
+		$data_all = array();
+
 		// create curl resource
 		$ch = curl_init();
 
-		// include extra headers in POST or GET request; this is similar to the CURL -H command line switch
-		curl_setopt($ch, CURLOPT_HTTPHEADER, array(LTI_TOOL_CONSUMER_AUTH_TOKEN));
+		// create array to include extra headers in POST or GET request; this is similar to the CURL -H command line switch
+		curl_setopt($ch, CURLOPT_HTTPHEADER, array(LTI_TOOL_CONSUMER_AUTH_TOKEN)); //orig code
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
+		curl_setopt($ch, CURLOPT_VERBOSE, FALSE); //new
+		curl_setopt($ch, CURLOPT_HEADER, TRUE); //new
+		curl_setopt($ch, CURLOPT_URL, LTI_TOOL_CONSUMER_URL . $apiPathPrefix . $courseID . $apiPathEndpoint . '&page=' . $nextpage); // construct url
+                curl_setopt($ch, CURLOPT_USERAGENT, 'wms_coursemail/1.0 (WilliamsCollege; ats@williams.edu)'); // User-Agent string (dwk2, 7/24/2026)
 
-		// Set initial page and boolean condition
-		$page     = 1;
-		$finished = FALSE; // we're not finished yet (we just started)
-		$data_all = array();
+		//##################################################
+		// get course enrollments
+		// example: curl -H 'Authorization: Bearer <TOKEN_HERE>' https://williams.instructure.com/api/v1/courses/2876074/enrollments?per_page=100&page=bookmark:WyJTdHVkZW50RW5yb2xsbWVudCIsIkFjb3N0YSwgUGF0cmljaWEiLDQzNDAzMDAxXQ
+		// example: curl -H 'Authorization: Bearer <TOKEN_HERE>' https://williams.instructure.com/api/v1/courses/2876074/enrollments -X GET -F per_page=100 -F page=2
+		//##################################################
 
+		// container for json output string
+		$curl_results = curl_exec($ch);
 
-		// Loop to get all page results for courses with higher attendance
-		while (!$finished) { // while not finished
-			//##################################################
-			// get course enrollments
-			// example: curl -H 'Authorization: Bearer <TOKEN_HERE>' https://williams.instructure.com/api/v1/courses/1574287/enrollments?per_page=100&page=1
-			//##################################################
+		$header_size = curl_getinfo( $ch, CURLINFO_HEADER_SIZE );
+		$header = substr( $curl_results, 0, $header_size );
+		$body = substr( $curl_results, $header_size );
 
-			// set url
-			curl_setopt($ch, CURLOPT_URL, LTI_TOOL_CONSUMER_URL . $apiPathPrefix . $courseID . $apiPathEndpoint . '&page=' . $page);
-
-			// return the transfer as a string
-			curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
-
-			// container for json output string
-			$curl_results = curl_exec($ch);
-
-			// check for multiple "pages" of data; if exists, concatenate, and exit when no more pages exists
-			if ($curl_results == "[]" || $curl_results == "") { // if this page of results DOES NOT exist...
-				// this will successfully fail when no more paged sets of data exist
-				$finished = TRUE; // ...we are finished
-			}
-			else {
-				// convert the returned json data to array
-				$tmp_output = json_decode($curl_results, TRUE);
-
-				// push new array items onto array container
-				foreach ($tmp_output AS $obj) {
-					array_push($data_all, $obj); // same as: $data_all[] = $obj;
-				}
-			}
-			$page++; // increment page
+		if ($curl_results === FALSE) {
+			curl_close($ch);
+			return;
 		}
 
-		// close curl resource to free up system resources
-		curl_close($ch);
+		// Loop to get all page results for courses with > 100 enrollments
+		while (preg_match('/^link: (.*)$/im', $header, $matches)) {
+			$link_info = $matches[1];
+			$links     = explode(',', $link_info);
+			$nextpage  = NULL;
+			foreach ($links as $link) {
+				if (preg_match('/<(.*?)>; rel="next"$/', $link, $matches)) {
+					$nextpage = $matches[1];
+					// echo 'DEBUGGING INFO<br /><br />';
+					// util_prePrintR($nextpage);
+				}
+			}
+			// this loop will break when no more paged sets of data exist
+			if (!isset($nextpage)) {
+				// close curl resource to free up system resources
+				curl_close($ch);
+				break;
+			}
+
+			curl_setopt($ch, CURLOPT_URL, $nextpage);
+			$curl_results = curl_exec($ch);
+
+			if ($curl_results !== FALSE) {
+				$header_size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+				$header      = substr($curl_results, 0, $header_size);
+				$body        .= substr($curl_results, $header_size);
+			}
+		}
+		if (preg_match('/\]\[/', $body)) {
+			$body = preg_replace('/\]\[/', ',', $body);
+		}
+
+		// echo 'DEBUGGING INFO<br /><br />';
+		// echo 'DEBUGGING INFO<br /><br />';echo '$header_size = ' . $header_size . "<br /><br />";
+		// echo 'DEBUGGING INFO<br /><br />';		echo '$header = ' . $header . "<br /><br />";
+		// echo 'DEBUGGING INFO<br /><br />';echo '$body = ' . $body . "<br /><br />";
+		// echo 'DEBUGGING INFO<br /><br />';echo 'path = ' . LTI_TOOL_CONSUMER_URL . $apiPathPrefix . $courseID . $apiPathEndpoint . $nextpage . "<br /><br />";
+		// echo 'DEBUGGING INFO<br /><br />';echo '$header_size = ' . $header_size . "<br /><br />";
+		// echo 'DEBUGGING INFO<br /><br />';echo '$header = ' . $header . "<br /><br />";
+		// echo 'DEBUGGING INFO<br /><br />';echo '$body = ' . $body . "<br /><br />";
+
+		// convert the returned json data to array
+		$tmp_output = json_decode($body, TRUE);
+
+		// push new array items onto array container
+		foreach ($tmp_output as $obj) {
+			array_push($data_all, $obj); // same as: $data_all[] = $obj;
+		}
 
 		// trim out cruft: remove incomplete enrollments
 		foreach ($data_all as $i => $row) {

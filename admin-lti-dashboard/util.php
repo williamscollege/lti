@@ -2,6 +2,8 @@
 	/***********************************************
 	 ** Project:    "Dashboard for Automating Canvas Maintenance"
 	 ** Author:     Williams College, OIT, David Keiser-Clark
+     ** Refactor:   Williams College, OIT, Cheryl Handsaker
+     **
 	 ***********************************************/
 
 
@@ -58,7 +60,7 @@
 		return date('Y-m-d H:i:s');
 	}
 
-	function util_dateTimeObject_asMySQL($dt) {
+	function util_dateTimeObject_asMySQL(DateTime $dt) {
 		return $dt->format('Y-m-d H:i:s');
 	}
 

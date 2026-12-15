@@ -32,6 +32,9 @@
 		// set url
 		curl_setopt($ch, CURLOPT_URL, TOOL_CONSUMER_URL . $apiPathPrefix . $apiPathEndpoint . $userID);
 
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
+
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 
@@ -89,6 +92,9 @@
 		// array containing multiple elements of form data
 		curl_setopt($ch, CURLOPT_POSTFIELDS, $formValues);
 
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
+
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
 
@@ -124,6 +130,9 @@
 
 		// set url
 		curl_setopt($ch, CURLOPT_URL, $apiFullPath);
+
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
 
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
@@ -178,6 +187,9 @@
 
 		// PUT requests are very simple, just make sure to specify a content-length header and set post fields as a string
 		curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
+
+// set User-Agent string (dwk2, 7/24/2026)
+curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; ats@williams.edu)');
 
 		// return the transfer as a string
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);

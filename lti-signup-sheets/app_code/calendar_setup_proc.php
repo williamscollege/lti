@@ -95,7 +95,8 @@
 				$endDateTime->modify('+1 day');
 			}
 			$total_time_range   = date_diff($beginDateTime, $endDateTime, TRUE);
-			$time_range_minutes = $total_time_range->format('%h') * 60 + $total_time_range->format('%i');
+            /** @noinspection PhpWrongStringConcatenationInspection */
+            $time_range_minutes = $total_time_range->format('%h') * 60 + $total_time_range->format('%i');
 			// only new openings may set value for 'openingNumOpenings' (editing opening ignores this)
 			$openingDurationEachOpening = $time_range_minutes / $openingNumOpenings;
 		}

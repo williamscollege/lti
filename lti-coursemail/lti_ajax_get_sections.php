@@ -12,7 +12,7 @@
 	# Set API variables
 	#------------------------------------------------#
 	$apiPathPrefix   = "/api/v1/courses/";
-	$apiPathEndpoint = "/sections";
+	$apiPathEndpoint = "/sections?per_page=100";
 
 	#------------------------------------------------#
 	# Validation
@@ -47,9 +47,9 @@
 
 		// include extra headers in POST or GET request; this is similar to the CURL -H command line switch
 		curl_setopt($ch, CURLOPT_HTTPHEADER, array(LTI_TOOL_CONSUMER_AUTH_TOKEN));
+                curl_setopt($ch, CURLOPT_USERAGENT, 'wms_coursemail/1.0 (WilliamsCollege; ats@williams.edu)'); // User-Agent string (dwk2, 7/24/2026)
 
-		// Set initial page and boolean condition
-		$page     = 1;
+		// Set initial condition
 		$finished = FALSE; // we're not finished yet (we just started)
 		$data_all = array();
 

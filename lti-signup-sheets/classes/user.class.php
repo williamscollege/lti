@@ -1,7 +1,9 @@
-<?php
-	require_once(dirname(__FILE__) . '/db_linked.class.php');
+<?php /** @noinspection PhpUndefinedVariableInspection */
+/** @noinspection PhpUndefinedFieldInspection */
+/** @noinspection PhpUndefinedClassInspection */
+require_once(dirname(__FILE__) . '/db_linked.class.php');
 
-	class User extends Db_Linked {
+	class USER extends Db_Linked {
 		public static $fields = array('user_id', 'canvas_user_id', 'sis_user_id', 'username', 'email', 'first_name', 'last_name', 'created_at', 'updated_at', 'flag_is_system_admin', 'flag_is_banned', 'flag_delete');
 		public static $primaryKeyField = 'user_id';
 		public static $dbTable = 'users';
@@ -75,7 +77,7 @@
 				$enclosed = '<a href="' . APP_ROOT_PATH . '/app_code/user.php?user_id=' . htmlentities($this->user_id, ENT_QUOTES, 'UTF-8') . '">' . $enclosed . '</a>';
 			}
 
-			return '<div class="rendered-object" data-for-user_id="' . htmlentities($this->user_id, ENT_QUOTES, 'UTF-8') . '" data-user_full_name="' . htmlentities($this->last_name, ENT_QUOTES, 'UTF-8') . ', ' . htmlentities($this->first_name, ENT_QUOTES, 'UTF-8') . '">' . $enclosed . '</div>';
+			return '<div class="rendered-object" data-for-user_id="' . htmlentities($this->user_id, ENT_QUOTES, 'UTF-8') . '" data-user_full_name="' . htmlentities(utf8_decode($this->last_name), ENT_QUOTES, 'UTF-8') . ', ' . htmlentities(utf8_decode($this->first_name), ENT_QUOTES, 'UTF-8') . '">' . $enclosed . '</div>';
 		}
 
 		public function updateDbFromAuth($auth) {
@@ -202,7 +204,9 @@
 		public function loadMySignups() {
 			$this->signups_all = [];
 
-			// get my signups
+            $this->dbConnection->query("SET NAMES 'utf8'");
+
+            // get my signups
 			$my_signups_ary = SUS_Signup::getAllFromDb(['signup_user_id' => $this->user_id], $this->dbConnection);
 
 			// create hash of opening_id's
@@ -230,9 +234,11 @@
 			// create hash of user information
 			$user_info_ary = [];
 			foreach ($users_ary as $user) {
-				$user_info_ary[$user->user_id] = array(
+			    $fullname = htmlentities(utf8_decode($user->first_name), ENT_QUOTES, 'UTF-8', FALSE) . ' ' . htmlentities(utf8_decode($user->last_name), ENT_QUOTES, 'UTF-8', FALSE);
+
+                $user_info_ary[$user->user_id] = array(
 					'user_id'   => $user->user_id,
-					'full_name' => $user->first_name . ' ' . $user->last_name,
+					'full_name' => $fullname,
 					'email'     => $user->email,
 					'username'  => $user->username
 				);
@@ -429,7 +435,13 @@
 		// returns: an array of sheet objects on which the current user has access to sign up
 		// $for_sheet_id = use this to show openings for 1 sheet
 		// TODO - verify use of params with moodle use cases
-		public function loadMyAvailableSheetOpenings($includeAccessRecords = TRUE, $for_user_id = 0, $for_sheet_id = 0, $for_access_id = 0) {
+        /**
+         * @param bool $includeAccessRecords
+         * @param int $for_user_id
+         * @param int $for_sheet_id
+         * @param int $for_access_id
+         */
+        public function loadMyAvailableSheetOpenings($includeAccessRecords = TRUE, $for_user_id = 0, $for_sheet_id = 0, $for_access_id = 0) {
 			$this->sheet_openings_all = [];
 
 			$strServerName = $_SERVER['SERVER_NAME'];
@@ -444,6 +456,10 @@
 				die("Sorry! You lack proper authentication to the live database.");
 			}
 
+
+            $connString->set_charset("utf8");
+
+
 			if ($for_user_id < 1) {
 				$for_user_id = $this->user_id;
 			}
@@ -453,6 +469,7 @@
 				$includeAccessRecords = TRUE;
 			}
 
+            $now = date("Y-m-d H:i:s");
 			$sql = "
 				SELECT
 				s.sheet_id	AS s_id
@@ -544,29 +561,20 @@
 									usr.user_id = $for_user_id)
 						)
 						OR
-						(	a.type='byinstr'
-						 	AND a.constraint_id IN (
-								SELECT DISTINCT
-									usr.user_id
-								FROM
-									enrollments AS enr
-								JOIN users AS usr ON usr.canvas_user_id = enr.canvas_user_id
-								JOIN courses AS crs ON crs.course_idstr = enr.course_idstr
-								WHERE
-									enr.course_role_name = 'teacher'
-								AND crs.course_id IN (
-									SELECT DISTINCT
-										crs.course_id
-									FROM
-										enrollments AS enr
-										JOIN users AS usr ON usr.canvas_user_id = enr.canvas_user_id
-										JOIN courses AS crs ON crs.course_idstr = enr.course_idstr
-									WHERE
-										enr.course_role_name = 'student'
-										AND usr.user_id = $for_user_id
+						(	a.type = 'byinstr'
+							AND a.constraint_id IN (SELECT 
+								tchr_u.user_id
+							FROM
+								enrollments stu
+							INNER JOIN enrollments tchr ON tchr.canvas_course_id = stu.canvas_course_id
+							JOIN users stu_u ON stu_u.canvas_user_id = stu.canvas_user_id
+							JOIN users tchr_u ON tchr_u.canvas_user_id = tchr.canvas_user_id
+							WHERE
+								stu.course_role_name = 'student'
+									AND tchr.course_role_name = 'teacher'
+									AND stu_u.user_id = $for_user_id
 								)
-							)
-						)
+							)					
 				" .
 				###############################
 				# NOTE: this is Williams specific, and is how access by grad year is
@@ -594,8 +602,10 @@
 				") AS ac ON s.sheet_id = ac.sheet_id
 				WHERE
 					s.flag_delete != 1
-					AND s.end_date > " . (time() - (1)) .
-				//(($for_sheet_id>0 || $for_access_id>0)?"WHERE ":'').
+					AND s.end_date > '" . $now . "'" .
+				//CPH: Replaced the line below with the check above for the current time in date/ time format.
+                // AND s.end_date > " . (time() - (1)) .
+                //(($for_sheet_id>0 || $for_access_id>0)?"WHERE ":'').
 				(($for_access_id > 0) ? "\n	AND ac.access_id = $for_access_id" : '') .
 				//(($for_sheet_id>0 && $for_access_id>0)?" AND ":'').
 				(($for_sheet_id > 0) ? "\n	AND s.sheet_id = $for_sheet_id" : '') . "

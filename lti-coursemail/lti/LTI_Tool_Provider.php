@@ -256,7 +256,6 @@ class LTI_Tool_Provider {
       $data_connector = $temp;
     }
     $this->constraints = array();
-    $this->context = &$this->resource_link;
     $this->callbackHandler = array();
     if (is_array($callbackHandler)) {
       $this->callbackHandler = $callbackHandler;
@@ -294,7 +293,7 @@ class LTI_Tool_Provider {
  */
   public function execute() {
 
-    $this->handle_request();
+    return ($this->handle_request());
 
   }
 
@@ -313,7 +312,8 @@ class LTI_Tool_Provider {
         $this->doCallback();
       }
     }
-    $this->result();
+
+    return ($this->result());
 
   }
 
@@ -375,17 +375,17 @@ class LTI_Tool_Provider {
 
   }
 
-/**
- * Generate a web page containing an auto-submitted form of parameters.
- *
- * @param string $url     URL to which the form should be submitted
- * @param array  $params  Array of form parameters
- * @param string $target  Name of target (optional)
- */
-  public static function sendForm($url, $params, $target = '') {
+    /**
+     * Generate a web page containing an auto-submitted form of parameters.
+     *
+     * @param string $url URL to which the form should be submitted
+     * @param array $params Array of form parameters
+     * @return string
+     */
+  public static function sendForm($url, $params) {
 
     $page = <<< EOD
-<html>
+<html lang=en>
 <head>
 <title>IMS LTI message</title>
 <script type="text/javascript">
@@ -434,7 +434,7 @@ EOD;
  */
   protected function onLaunch() {
 
-    $this->doCallbackMethod();
+    return ($this->doCallbackMethod());
 
   }
 
@@ -445,7 +445,7 @@ EOD;
  */
   protected function onConfigure() {
 
-    $this->doCallbackMethod();
+    return ($this->doCallbackMethod());
 
   }
 
@@ -456,7 +456,7 @@ EOD;
  */
   protected function onDashboard() {
 
-    $this->doCallbackMethod();
+    return ($this->doCallbackMethod());
 
   }
 
@@ -467,7 +467,7 @@ EOD;
  */
   protected function onContentItem() {
 
-    $this->doCallbackMethod();
+    return($this->doCallbackMethod());
 
   }
 
@@ -478,7 +478,7 @@ EOD;
  */
   protected function onError() {
 
-    $this->doCallbackMethod('error');
+    return ($this->doCallbackMethod('error'));
 
   }
 
@@ -496,7 +496,7 @@ EOD;
   private function doCallback() {
 
     $method = $this->methodNames[$_POST['lti_message_type']];
-    $this->$method();
+    return($this->$method());
 
   }
 
@@ -512,6 +512,8 @@ EOD;
   private function doCallbackMethod($type = NULL) {
 
     $callback = $type;
+    $result = TRUE;
+
     if (is_null($callback)) {
       $callback = $this->messageTypes[$_POST['lti_message_type']];
     }
@@ -537,6 +539,8 @@ EOD;
       $this->isOK = FALSE;
       $this->reason = 'Message type not supported.';
     }
+
+    return ($result);
 
   }
 
@@ -602,7 +606,7 @@ EOD;
         echo $this->output;
       }
     }
-
+    return ($ok);
   }
 
 /**
@@ -618,6 +622,10 @@ EOD;
 ### Get the consumer
 #
     $doSaveConsumer = FALSE;
+    $request = NULL;
+    $method = NULL;
+    $res = NULL;
+
 // Check all required launch parameters
     $this->isOK = isset($_POST['lti_message_type']) && array_key_exists($_POST['lti_message_type'], $this->messageTypes);
     if (!$this->isOK) {
@@ -1055,7 +1063,8 @@ EOD;
         if ($doSaveResourceLink) {
           $this->resource_link->save();
         }
-        $this->resource_link = $resource_link;
+          /** @var LTI_Resource_Link $resource_link */
+          $this->resource_link = $resource_link;
       } else {
         $this->reason = 'Unable to load resource link being shared.';
       }
@@ -1065,11 +1074,14 @@ EOD;
 
   }
 
-/**
- * Validate a parameter value from an array of permitted values.
- *
- * @return boolean True if value is valid
- */
+    /**
+     * Validate a parameter value from an array of permitted values.
+     *
+     * @param $value
+     * @param $values
+     * @param $reason
+     * @return boolean True if value is valid
+     */
   private function checkValue($value, $values, $reason) {
 
     $ok = in_array($value, $values);
@@ -1582,13 +1594,13 @@ class LTI_Resource_Link {
 
   }
 
-/**
- * Get resource link ID.
- *
- * @param string $previous   TRUE if previous ID value is to be returned (optional, default is FALSE)
- *
- * @return string ID for this resource link.
- */
+    /**
+     * Get resource link ID.
+     *
+     * @param bool $previous TRUE if previous ID value is to be returned (optional, default is FALSE)
+     *
+     * @return string ID for this resource link.
+     */
   public function getId($previous = FALSE) {
 
     if ($previous) {
@@ -2231,7 +2243,7 @@ EOD;
       $consumer = new OAuthConsumer($this->consumer->getKey(), $this->consumer->secret, NULL);
       $req = OAuthRequest::from_consumer_and_token($consumer, NULL, 'POST', $url, $params);
       $req->sign_request($hmac_method, $consumer, NULL);
-      $params = $req->get_parameters();
+      // $params = $req->get_parameters();
       $header = $req->to_header();
       $header .= "\nContent-Type: application/xml";
 // Connect to tool consumer
@@ -2906,11 +2918,11 @@ class LTI_User {
 
   }
 
-/**
- * Load the user from the database.
- *
- * @return boolean True if the user object was successfully loaded
- */
+    /**
+     * Load the user from the database.
+     *
+     * @return void True if the user object was successfully loaded
+     */
   public function load() {
 
     $this->initialise();
@@ -3171,6 +3183,7 @@ class LTI_Content_Item_Image {
 /**
  * Class to represent a content-item object
  *
+ * @property string text
  * @author  Stephen P Vickers <stephen@spvsoftwareproducts.com>
  * @version 2.5.00
  * @license http://www.gnu.org/licenses/lgpl.html GNU Lesser General Public License, version 3
@@ -3332,17 +3345,17 @@ class LTI_Content_Item_Placement {
 class LTI_HTTP_Message {
 
 /**
- * @var request Request body.
+ * @var string request Request body.
  */
   public $request = NULL;
 
 /**
- * @var request_headers Request headers.
+ * @var string request_headers Request headers.
  */
   public $request_headers = '';
 
 /**
- * @var response Response body.
+ * @var string response Response body.
  */
   public $response = NULL;
 
@@ -3362,12 +3375,12 @@ class LTI_HTTP_Message {
   public $error = '';
 
 /**
- * @var url Request URL.
+ * @var string url Request URL.
  */
   private $url = NULL;
 
 /**
- * @var method Request method.
+ * @var string method Request method.
  */
   private $method = NULL;
 
@@ -3402,6 +3415,8 @@ class LTI_HTTP_Message {
   public function send() {
 
     $ok = FALSE;
+    $resp = '';
+
 // Try using curl if available
     if (function_exists('curl_init')) {
       $ch = curl_init();
@@ -3867,7 +3882,7 @@ abstract class LTI_Data_Connector {
  * of 'NULL' is returned (which will never be enclosed in quotes irrespective of the value of the $addQuotes parameter.
  *
  * @param string $value     Value to be quoted
- * @param string $addQuotes If true the returned string will be enclosed in single quotes (optional, default is true)
+ * @param boolean $addQuotes If true the returned string will be enclosed in single quotes (optional, default is true)
  *
  * @return boolean True if the user object was successfully deleted
  */
@@ -3887,5 +3902,3 @@ abstract class LTI_Data_Connector {
   }
 
 }
-
-?>
