@@ -130,10 +130,10 @@
 		// TODO: figure out how to handle this for command line scripts (possibly build this directly into the command line header, but still need to resolve test vs live)
 		if (array_key_exists('SERVER_NAME', $_SERVER)) {
 			if ($_SERVER['SERVER_NAME'] == 'localhost') {
-				return new PDO("mysql:host=" . TESTING_DB_SERVER . ";dbname=" . TESTING_DB_NAME . ";port=3306", TESTING_DB_USER, TESTING_DB_PASS);
+				return new PDO("mysql:host=" . TESTING_DB_SERVER . ";dbname=" . TESTING_DB_NAME . ";port=3306", TESTING_DB_USER, TESTING_DB_PASS, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT)); // PHP 8: keep PHP 7 silent PDO error mode (PHP 8 defaults to exceptions)
 			}
 		}
-		return new PDO("mysql:host=" . DB_SERVER . ";dbname=" . DB_NAME . ";port=3306", DB_USER, DB_PASS);
+		return new PDO("mysql:host=" . DB_SERVER . ";dbname=" . DB_NAME . ";port=3306", DB_USER, DB_PASS, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT)); // PHP 8: keep PHP 7 silent PDO error mode (PHP 8 defaults to exceptions)
 	}
 
 
@@ -141,10 +141,7 @@
 	function util_quoteSmart($value) {
 		// stripslashes — Un-quotes a quoted string
 		// trim — Strip whitespace (or other characters) from the beginning and end of a string
-		if (get_magic_quotes_gpc()) {
-			$value = stripslashes($value);
-			$value = trim($value);
-		}
+		// PHP 8: get_magic_quotes_gpc() was removed; it always returned false since PHP 5.4, so the old branch never ran.
 		return $value;
 	}
 
@@ -456,8 +453,8 @@
 	}
 
 	// create event log. [requires: user_id(int), flag_success(bool), event_action(varchar), event_action_id(int), event_action_target_type(varchar), event_note(varchar), event_dataset(varchar)]
-	function util_createEventLog(/** @noinspection PhpOptionalBeforeRequiredParametersInspection */
-        $user_id = 0, $flag_success = FALSE, $event_action = "", $event_action_id = 0, $event_action_target_type = "", $event_note = "", $event_dataset = "", $DB) {
+	function util_createEventLog(// PHP 8: defaults removed; they were unusable because $DB (last) is required
+        $user_id, $flag_success, $event_action, $event_action_id, $event_action_target_type, $event_note, $event_dataset, $DB) {
 		$eventlog = SUS_EventLog::createNewEventLog($user_id, $flag_success, $event_action, $event_action_id, $event_action_target_type, $event_note, $event_dataset, $DB);
 		$eventlog->updateDb();
 		if (!$eventlog->matchesDb) {

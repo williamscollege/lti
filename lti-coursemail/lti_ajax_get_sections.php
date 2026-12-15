@@ -17,10 +17,13 @@
 	#------------------------------------------------#
 	# Validation
 	#------------------------------------------------#
-	if ($apiPathPrefix == "" || $courseID <= 0 || $apiPathEndpoint == "") {
+	if ($apiPathPrefix == "" || !ctype_digit((string)$courseID) || $courseID <= 0 || $apiPathEndpoint == "") {
 		echo "Invalid values for API call received by: 'ajax get sections file'. Exiting.";
 		exit;
 	}
+
+	# Security: only answer for the course this user launched from Canvas (403 otherwise)
+	lti_requireLaunchedCourse($courseID);
 
 	#------------------------------------------------#
 	# get Course Sections (a single curl call to the Canvas API should return all course sections)
@@ -71,7 +74,7 @@
 		$tmp_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		// push new array items onto array container
 		foreach ($tmp_output AS $obj) {

@@ -98,7 +98,7 @@ abstract class OAuthSignatureMethod {
     // Avoid a timing leak with a (hopefully) time insensitive compare
     $result = 0;
     for ($i = 0; $i < strlen($signature); $i++) {
-      $result |= ord($built{$i}) ^ ord($signature{$i});
+      $result |= ord($built[$i]) ^ ord($signature[$i]);
     }
 
     return $result == 0;
@@ -685,7 +685,7 @@ class OAuthServer {
     
     // verify that timestamp is recentish
     $now = time();
-    if (abs($now - $timestamp) > $this->timestamp_threshold) {
+    if (abs($now - (int)$timestamp) > $this->timestamp_threshold) {
       throw new OAuthException(
         "Expired timestamp, yours $timestamp, ours $now"
       );

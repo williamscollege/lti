@@ -98,7 +98,7 @@
             /** @noinspection PhpWrongStringConcatenationInspection */
             $time_range_minutes = $total_time_range->format('%h') * 60 + $total_time_range->format('%i');
 			// only new openings may set value for 'openingNumOpenings' (editing opening ignores this)
-			$openingDurationEachOpening = $time_range_minutes / $openingNumOpenings;
+			$openingDurationEachOpening = ($openingNumOpenings > 0) ? $time_range_minutes / $openingNumOpenings : 0; // PHP 8: division by zero throws
 		}
 		// at this point the opening specification is always valid to begin at X, do Y openings of Z minutes each
 
@@ -176,10 +176,10 @@
 
 						// round any datetime seconds to nearest minute to avoid error
 						$newOpeningDateTimeBegin = clone $baseOpeningDateTime;
-						$newOpeningDateTimeBegin->modify('+' . round($i * $openingDurationEachOpening) . ' minute');
+						$newOpeningDateTimeBegin->modify('+' . round($i * (float)$openingDurationEachOpening) . ' minute');
 						$newOpeningDateTimeBegin_str_Ymd_his = util_dateTimeObject_asMySQL($newOpeningDateTimeBegin);
 						$newOpeningDateTimeEnd               = clone $baseOpeningDateTime;
-						$newOpeningDateTimeEnd->modify('+' . round(($i + 1) * $openingDurationEachOpening) . ' minute');
+						$newOpeningDateTimeEnd->modify('+' . round(($i + 1) * (float)$openingDurationEachOpening) . ' minute');
 						$newOpeningDateTimeEnd_str_Ymd_his = util_dateTimeObject_asMySQL($newOpeningDateTimeEnd);
 
 						// conflict avoidance: allow any non-conflicting openings to be created. List blocked openings (conflicts) for user.
@@ -254,10 +254,10 @@
 
 						// round any datetime seconds to nearest minute to avoid error
 						$editOpeningDateTimeBegin = clone $baseOpeningDateTime;
-						$editOpeningDateTimeBegin->modify('+' . round($i * $openingDurationEachOpening) . ' minute');
+						$editOpeningDateTimeBegin->modify('+' . round($i * (float)$openingDurationEachOpening) . ' minute');
 						$editOpeningDateTimeBegin_str_Ymd_his = util_dateTimeObject_asMySQL($editOpeningDateTimeBegin);
 						$editOpeningDateTimeEnd               = clone $baseOpeningDateTime;
-						$editOpeningDateTimeEnd->modify('+' . round(($i + 1) * $openingDurationEachOpening) . ' minute');
+						$editOpeningDateTimeEnd->modify('+' . round(($i + 1) * (float)$openingDurationEachOpening) . ' minute');
 						$editOpeningDateTimeEnd_str_Ymd_his = util_dateTimeObject_asMySQL($editOpeningDateTimeEnd);
 
 						// conflict avoidance: allow any non-conflicting openings to be edited. List blocked openings (conflicts) for user.

@@ -413,7 +413,7 @@
 	#------------------------------------------------#
 	# Remove all temporary files from "images-glow-temp" directory
 	#------------------------------------------------#
-	array_map('unlink', glob($image_path_copy_to . "*.jpg"));
+	array_map('unlink', glob($image_path_copy_to . "*.jpg") ?: array()); // PHP 8: glob() may return false
 
 
 	#------------------------------------------------#

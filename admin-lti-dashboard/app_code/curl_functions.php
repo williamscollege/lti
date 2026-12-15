@@ -44,7 +44,7 @@ curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; a
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
         if ($curl_results === FALSE) {
             return (FALSE);
@@ -108,7 +108,7 @@ curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; a
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		// Check for curl error and return false if error
         if ($curl_results === FALSE) {
@@ -182,7 +182,7 @@ curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; a
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
         if ($curl_results === FALSE) {
             return (FALSE);
@@ -248,7 +248,7 @@ curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; a
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
 		if ($curl_results === FALSE) {
 		    return FALSE;
@@ -310,7 +310,7 @@ curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; a
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
         if ($curl_results === FALSE) {
             return (FALSE);
@@ -357,7 +357,7 @@ curl_setopt($ch, CURLOPT_USERAGENT, 'admin-lti-dashboard/1.0 (WilliamsCollege; a
 		$array_output = json_decode($curl_results, TRUE);
 
 		// close curl resource to free up system resources
-		curl_close($ch);
+		// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 
         if ($curl_results === FALSE) {
             return (FALSE);

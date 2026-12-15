@@ -27,6 +27,8 @@
      */
 class Launch_LTI_Tool_Provider extends LTI_Tool_Provider {
 
+	public $baseURL = NULL; // PHP 8.2+: declared to avoid dynamic-property deprecation
+
 		function __construct($data_connector = '', $callbackHandler = NULL) {
 
 			parent::__construct($data_connector, $callbackHandler);

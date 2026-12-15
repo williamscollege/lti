@@ -444,6 +444,7 @@ require_once(dirname(__FILE__) . '/db_linked.class.php');
         public function loadMyAvailableSheetOpenings($includeAccessRecords = TRUE, $for_user_id = 0, $for_sheet_id = 0, $for_access_id = 0) {
 			$this->sheet_openings_all = [];
 
+			mysqli_report(MYSQLI_REPORT_OFF); // PHP 8.1+: keep PHP 7 behavior (mysqli now throws by default)
 			$strServerName = $_SERVER['SERVER_NAME'];
 			if (($strServerName == "localhost") OR ($strServerName == "127.0.0.1")) {
 				// MySQL connection string

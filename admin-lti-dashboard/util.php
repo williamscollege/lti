@@ -35,10 +35,7 @@
 	function util_quoteSmart($value) {
 		// stripslashes — Un-quotes a quoted string
 		// trim — Strip whitespace (or other characters) from the beginning and end of a string
-		if (get_magic_quotes_gpc()) {
-			$value = stripslashes($value);
-			$value = trim($value);
-		}
+		// PHP 8: get_magic_quotes_gpc() was removed; it always returned false since PHP 5.4, so the old branch never ran.
 		return $value;
 	}
 

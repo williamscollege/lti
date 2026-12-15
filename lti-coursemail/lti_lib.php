@@ -591,3 +591,21 @@ EOD;
 		}
 
 	}
+
+	# Security (2026-12): the AJAX endpoints return a course's roster (names, emails) using the app's
+	# Canvas token, so they must only answer for the course of the caller's own LTI launch.
+	# Opens the LTI session the same way init() does; sends 403 and exits if the session is
+	# missing or was launched from a different course.
+	function lti_requireLaunchedCourse($courseID) {
+		ini_set('session.cookie_path', getAppPath());
+		session_name(LTI_SESSION_NAME);
+		session_start();
+		$launched      = isset($_SESSION['consumer_key']) && isset($_SESSION['resource_id']) && isset($_SESSION['user_id']);
+		$sessionCourse = isset($_SESSION['custom_canvas_course_id']) ? (string)$_SESSION['custom_canvas_course_id'] : '';
+		session_write_close();
+		if (!$launched || $sessionCourse === '' || $sessionCourse !== (string)$courseID) {
+			http_response_code(403);
+			echo "Not authorized. Please open Course Email from your Canvas course.";
+			exit;
+		}
+	}

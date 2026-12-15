@@ -20,10 +20,13 @@
 	#------------------------------------------------#
 	# Validation
 	#------------------------------------------------#
-	if ($apiPathPrefix == "" || $courseID <= 0 || $apiPathEndpoint == "") {
+	if ($apiPathPrefix == "" || !ctype_digit((string)$courseID) || $courseID <= 0 || $apiPathEndpoint == "") {
 		echo "Invalid values for API call received by: 'ajax get enrollments file'. Exiting.";
 		exit;
 	}
+
+	# Security: only answer for the course this user launched from Canvas (403 otherwise)
+	lti_requireLaunchedCourse($courseID);
 
 	#------------------------------------------------#
 	# get Course enrollments
@@ -77,7 +80,7 @@
 		$body = substr( $curl_results, $header_size );
 
 		if ($curl_results === FALSE) {
-			curl_close($ch);
+			// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 			return;
 		}
 
@@ -96,7 +99,7 @@
 			// this loop will break when no more paged sets of data exist
 			if (!isset($nextpage)) {
 				// close curl resource to free up system resources
-				curl_close($ch);
+				// curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
 				break;
 			}
 

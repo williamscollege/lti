@@ -214,9 +214,9 @@
 		// note for percentVerifySISImports: it is impossible to obtain a true percent for the complex action of SIS imports; instead create a convincing yet artificial percent
 		$progressVerifySISImports  = ($log_verify_sis_imports_num_errors == 0) ? 100 : round(90 / $log_verify_sis_imports_num_errors, PHP_ROUND_HALF_UP); // why 90? because 100% / 1 error = 100% :)
 		$progressSyncCanvasUsers   = ($cnt_dashboard_users == 0) ? 0 : round($cnt_dashboard_users / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);
-        $progressAutoEnrollADL     = ($cnt_dashboard_users_course_adl == 0) ? 0 : round($cnt_dashboard_users_course_adl / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
-		$progressAutoEnrollRIFF     = ($cnt_dashboard_users_course_riff == 0) ? 0 : round($cnt_dashboard_users_course_riff / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
-		$progressAutoEnrollFFT     = ($cnt_dashboard_users_course_fft == 0) ? 0 : round($cnt_dashboard_users_course_fft / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
+        $progressAutoEnrollADL     = ($cnt_dashboard_users_course_adl == 0 || empty($cnt_dashboard_faculty_current)) ? 0 : round($cnt_dashboard_users_course_adl / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
+		$progressAutoEnrollRIFF     = ($cnt_dashboard_users_course_riff == 0 || empty($cnt_dashboard_faculty_current)) ? 0 : round($cnt_dashboard_users_course_riff / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
+		$progressAutoEnrollFFT     = ($cnt_dashboard_users_course_fft == 0 || empty($cnt_dashboard_faculty_current)) ? 0 : round($cnt_dashboard_users_course_fft / $cnt_dashboard_faculty_current * 100, PHP_ROUND_HALF_UP);
 		$progressPushAvatarUploads = ($cnt_dashboard_users == 0) ? 0 : round($cnt_dashboard_users_with_avatars / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);
         $progressAssociateBlueprints = ($cnt_dashboard_users == 0) ? 0 : round($cnt_dashboard_users_with_avatars / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);
 		$progressSetNotifPrefs     = ($cnt_dashboard_users == 0) ? 0 : round($cnt_notif_pref_exist / $cnt_dashboard_users * 100, PHP_ROUND_HALF_UP);

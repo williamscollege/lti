@@ -3441,7 +3441,7 @@ class LTI_HTTP_Message {
         }
       }
       $this->request_headers = str_replace("\r\n", "\n", curl_getinfo($ch, CURLINFO_HEADER_OUT));
-      curl_close($ch);
+      // curl_close($ch); // PHP 8.5: curl_close() is a deprecated no-op
       $this->response = $resp;
     } else {
 // Try using fopen if curl was not available
@@ -3784,7 +3784,7 @@ abstract class LTI_Data_Connector {
   static function getDataConnector($data_connector, $db = NULL, $type = NULL) {
 
     if (!is_null($data_connector)) {
-      if (!is_object($data_connector) || !is_subclass_of($data_connector, get_class())) {
+      if (!is_object($data_connector) || !is_subclass_of($data_connector, self::class)) {
         $prefix = NULL;
         if (is_string($data_connector)) {
           $prefix = $data_connector;

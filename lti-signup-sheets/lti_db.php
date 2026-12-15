@@ -21,7 +21,7 @@
 	# Return a connection to the database, return FALSE if an error occurs
 	function open_db() {
 		try {
-			$db = new PDO(LTI_DB_NAME, LTI_DB_USERNAME, LTI_DB_PASSWORD);
+			$db = new PDO(LTI_DB_NAME, LTI_DB_USERNAME, LTI_DB_PASSWORD, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT)); // PHP 8: keep PHP 7 silent PDO error mode (PHP 8 defaults to exceptions)
 		}
 		catch (PDOException $e) {
 			$db                        = FALSE;

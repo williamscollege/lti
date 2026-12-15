@@ -45,8 +45,7 @@ class Auth_LDAP extends Auth_Base {
 		public function connectToLDAP() {
 			$this->ldap_link = ldap_connect(AUTH_SERVER, AUTH_PORT);
 			if (!$this->ldap_link) {
-				$this->msg = "Could not connect to the LDAP server (AUTH_SERVER)." . ldap_error($this->ldap_link);
-				ldap_close($this->ldap_link);
+				$this->msg = "Could not connect to the LDAP server (AUTH_SERVER)."; // PHP 8: ldap_error()/ldap_close() on false throw
 				return FALSE;
 			}
 			ldap_set_option($this->ldap_link, LDAP_OPT_PROTOCOL_VERSION, 3);
